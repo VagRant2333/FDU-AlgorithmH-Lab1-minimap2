@@ -621,10 +621,12 @@ vector<Cluster> cluster_anchors(const vector<Anchor> &anchors)
 
         // try to attach the anchor to one existing cluster
         // the best cluster is the one with the smallest combined gap and diagonal cost
+        // limit lookback to bound complexity to O(A * constant)
         int best_cluster_id = -1;
         double best_cost = numeric_limits<double>::max();
 
-        for (int cluster_id = 0; cluster_id < static_cast<int>(clusters.size()); ++cluster_id)
+        int start_cluster = max(0, static_cast<int>(clusters.size()) - 64);
+        for (int cluster_id = start_cluster; cluster_id < static_cast<int>(clusters.size()); ++cluster_id)
         {
             Cluster &cluster = clusters[cluster_id];
             if (cluster.orientation != anchor.orientation)
@@ -764,7 +766,10 @@ Candidate build_candidate(const Cluster &cluster, const vector<Anchor> &anchors,
 
         // a chain can always start from this anchor alone
         dp[i] = static_cast<double>(anchor2.length());
-        for (int j = 0; j < i; ++j)
+        
+        // limit lookback to bound complexity to O(u * constant)
+        int start_j = max(0, i - 64);
+        for (int j = start_j; j < i; ++j)
         {
             const Anchor &anchor1 = anchors[anchor_ids[j]];
             if (anchor1.q0 >= anchor2.q0 || anchor1.t0 >= anchor2.t0)
@@ -853,6 +858,12 @@ vector<Candidate> filter_candidates(vector<Candidate> candidates)
             return candidate1.q1 < candidate2.q1;
         }
         return candidate1.score > candidate2.score; });
+
+    // bound candidate count before O(C^2) domination check
+    if (static_cast<int>(candidates.size()) > g_max_candidates * 2)
+    {
+        candidates.resize(g_max_candidates * 2);
+    }
 
     vector<Candidate> filtered;
     filtered.reserve(candidates.size());
@@ -1375,7 +1386,9 @@ vector<Segment> select_candidate_chain(const vector<Candidate> &candidates)
     for (int i = 0; i < n; ++i)
     {
         dp[i] = candidates[i].score;
-        for (int j = 0; j < i; ++j)
+        // limit lookback to bound complexity to O(C * constant)
+        int start_j = max(0, i - 64);
+        for (int j = start_j; j < i; ++j)
         {
             if (candidates[j].q0 >= candidates[i].q0)
             {

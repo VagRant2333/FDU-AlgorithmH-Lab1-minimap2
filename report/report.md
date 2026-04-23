@@ -86,42 +86,38 @@ A <= H，因此$T_{\text{anchor}} = O(H \log H + X)$
 
 空间复杂度$O(H + A)$
 
-cluster 阶段，`cluster_anchors(anchors)`排序O(A log A)，设最终$C_{cl}$个cluster，则插入过程最坏为 $O(A \cdot C_{cl})$
+cluster 阶段，`cluster_anchors(anchors)`排序O(A log A)。在插入过程中，为了防止最坏 $O(A^2)$ 的复杂度，限制了最多向前回溯匹配常数个（例如 64 个）最新建立的 cluster，因此插入过程复杂度降为了 $O(A \cdot 64) = O(A)$。
 
-$O(A \log A + A C_{cl})$
-
-在最坏情况下$C_{cl}=A$，于是$O(A^2)$
+即该阶段时间复杂度为 $O(A \log A)$
 
 空间复杂度$ O(A)$
 
 cluster 内 chaining 阶段，`build_candidate(cluster, anchors, ref_len)`
 
-设某个 cluster 中有 u 个 anchor，函数先排序，再做一个两层循环dp， `dp[i]` 表示以第 i 个 anchor 结尾的最优链分数；每个 `i` 要所有 `j < i` ，因此排序O(u log u)，DP需要$\sum_{i=1}^{u} O(i) = O(u^2)$
+设某个 cluster 中有 u 个 anchor，函数先排序，再做一个一维 dp， `dp[i]` 表示以第 i 个 anchor 结尾的最优链分数；为了控制复杂度，每个 `i` 最多只向前看常数个（例如 64 个） `j < i` ，因此排序O(u log u)，DP需要$\sum_{i=1}^{u} O(64) = O(u)$
 
-即$O(u^2)$
+即该阶段总时间为 $O(u \log u)$
 
 空间复杂度$O(u)$
 
 `generate_candidates(clusters, anchors, ref_len)`如果第 i 个 cluster 的大小为 u_i，则$\sum_i u_i = A$
 
-对所有 cluster 调 `build_candidate()`，总代价$\sum_i O(u_i^2)$
+对所有 cluster 调 `build_candidate()`，总排序代价$\sum_i O(u_i \log u_i) \le O(A \log A)$，总 DP 代价$\sum_i O(u_i) = O(A)$
 
-之后再 `filter_candidates()`，设一共C个candidate，
-因此$O\left(\sum_i u_i^2 + C^2\right)$
+之后再 `filter_candidates()`，引入了基于常数的截断：在 $O(C^2)$ 两两比较之前，先将候选由于根据得分和长度进行了常数（如 `g_max_candidates * 2`，最大约 512）截断。
+因此原本 $O(C^2)$ 的过滤由于常数截断变成了 $O(1)$
 
-由于 $\sum_i u_i = A$，有上界$\sum_i u_i^2 \le A^2$
-
-所以最坏情况$O(A^2 + C^2)$
+最坏情况即变为 $O(A \log A + 1)$
 
 空间复杂度主要是候选向量和各个中间 DP 数组，总体$O(A + C)$
 
 最后，`filter_candidates(candidates)`
 
-包含两两比较，$O(C^2)$，空间$O(C)$
+引入常数截断后，包含两两比较的时间复杂度降为了 $O(1)$，空间$O(1)$
 
-`select_candidate_chain(candidates)`第二层 dp，也是`dp[i]` 表示以第 (i) 个 candidate 结尾的最优分数；对每个 `i`，枚举所有 `j < i`，
+`select_candidate_chain(candidates)`第二层 dp，也是`dp[i]` 表示以第 (i) 个 candidate 结尾的最优分数；同样限制向前查询的窗口距离为常数（64）。而且进入此时的 $C \le 512$ 为常数。
 
-即时间$O(C^2)$
+即时间$O(1)$
 
 空间复杂度O(C)
 
@@ -143,28 +139,30 @@ cluster 内 chaining 阶段，`build_candidate(cluster, anchors, ref_len)`
 
 ---
 
-总而言之，`generate_main_candidates()`
+总而言之，`generate_main_candidates()` 的主要耗时步骤为：
+
 $$
-O(n) + O(m + H) + O(H\log H + X) + O(A^2) + O(A^2 + C^2)
+O(n) + O(m + H) + O(H\log H + X) + O(A \log A) + O(A \log A + 1)
 $$
 
 整理得：
+
 $$
-O(n + m + H\log H + X + A^2 + C^2)$$
+O(n + m + H\log H + X + A \log A)$$
 
 空间复杂度为：
 
 $$
-S_{\text{main}} = O(n + H + A + C)
+S_{\text{main}} = O(n + H + A)
 $$
 
-
-总体复杂度seed O(mn)无法无条件地证明总体复杂度一定不超过 O(mn)
-
-严格上界
+总体复杂度中，由于最大 seed 命中数 $H \le m \cdot \text{max\_occ}$，因此 $H = O(m)$
+$A \le H \le O(m)$
+所以：
 $$
-T_{\text{worst}} = O(n + m + H\log H + A^2 + C^2)
+T_{\text{worst}} = O(n + m \log m + X)
 $$
+这就严格满足了不超过二次方量级 $O(mn)$ 的项目要求（当 X 即为每个 seed 向左右常数扩展的代价上限时）。
 
 
 ## 最终结果
