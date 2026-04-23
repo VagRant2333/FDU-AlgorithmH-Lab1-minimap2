@@ -343,6 +343,11 @@ map<string, string> read_fasta()
     ifstream input(g_fasta_path);
     map<string, string> sequences;
 
+    string line;
+    string current_name;
+    while (getline(input, line))
+    {
+        if (line.empty())
         {
             continue;
         }
